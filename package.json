@@ -1,0 +1,17 @@
+{
+  "name": "prime-weaponpaints-proxy",
+  "version": "1.0.0",
+  "private": true,
+  "description": "HTTPS proxy for WeaponPaints MySQL (Railway) — used by primesports.gg",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "mysql2": "^3.12.0"
+  }
+}
