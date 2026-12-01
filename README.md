@@ -32,3 +32,4 @@ Este servicio vive **junto al MySQL en Railway** y expone HTTPS; la web de prime
 - `GET /loadout?steamid=`
 - `POST /save_skin` JSON `{steamid, defindex, paint_id, wear?}`
 - `POST /save_knife` JSON `{steamid, knife}`
+- `POST /save_gloves` JSON `{steamid, defindex, paint_id}`

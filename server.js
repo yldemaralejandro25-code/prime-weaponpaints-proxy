@@ -161,6 +161,48 @@ app.post('/save_knife', auth, async (req, res) => {
   }
 });
 
+app.post('/save_gloves', auth, async (req, res) => {
+  const steamid = String(req.body.steamid || '').trim();
+  const defindex = Number(req.body.defindex || 0);
+  const paintId = Number(req.body.paint_id ?? -1);
+  if (!/^7656119\d{10}$/.test(steamid) || defindex <= 0 || paintId < 0) {
+    return res.status(400).json({ ok: false, error: 'params inválidos' });
+  }
+  try {
+    const p = getPool();
+    for (const team of TEAMS) {
+      await p.query(
+        `INSERT INTO wp_player_gloves (steamid, weapon_team, weapon_defindex)
+         VALUES (?, ?, ?)
+         ON DUPLICATE KEY UPDATE weapon_defindex = VALUES(weapon_defindex)`,
+        [steamid, team, defindex]
+      );
+      if (paintId > 0) {
+        try {
+          await p.query(
+            `INSERT INTO wp_player_skins
+              (steamid, weapon_team, weapon_defindex, weapon_paint_id, weapon_wear, weapon_seed, weapon_nametag, weapon_stattrak, weapon_stattrak_count)
+             VALUES (?, ?, ?, ?, 0.01, 0, '', 0, 0)
+             ON DUPLICATE KEY UPDATE weapon_paint_id = VALUES(weapon_paint_id)`,
+            [steamid, team, defindex, paintId]
+          );
+        } catch {
+          await p.query(
+            `INSERT INTO wp_player_skins
+              (steamid, weapon_team, weapon_defindex, weapon_paint_id, weapon_wear, weapon_seed)
+             VALUES (?, ?, ?, ?, 0.01, 0)
+             ON DUPLICATE KEY UPDATE weapon_paint_id = VALUES(weapon_paint_id)`,
+            [steamid, team, defindex, paintId]
+          );
+        }
+      }
+    }
+    res.json({ ok: true });
+  } catch (e) {
+    res.status(500).json({ ok: false, error: e.message });
+  }
+});
+
 app.listen(PORT, '0.0.0.0', () => {
   console.log(`weaponpaints-proxy listening on ${PORT}`);
 });
