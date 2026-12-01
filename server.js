@@ -163,11 +163,14 @@ app.post('/save_knife', auth, async (req, res) => {
 
 app.post('/save_gloves', auth, async (req, res) => {
   const steamid = String(req.body.steamid || '').trim();
-  const defindex = Number(req.body.defindex || 0);
+  let defindex = Number(req.body.defindex || 0);
   const paintId = Number(req.body.paint_id ?? -1);
-  if (!/^7656119\d{10}$/.test(steamid) || defindex <= 0 || paintId < 0) {
+  // paint 0 = Default (WeaponPaints quita guantes del plugin)
+  if (paintId === 0) defindex = 0;
+  if (!/^7656119\d{10}$/.test(steamid) || paintId < 0 || (paintId > 0 && defindex <= 0)) {
     return res.status(400).json({ ok: false, error: 'params inválidos' });
   }
+  const GLOVE_DEFS = [4725, 5027, 5030, 5031, 5032, 5033, 5034, 5035];
   try {
     const p = getPool();
     for (const team of TEAMS) {
@@ -177,27 +180,34 @@ app.post('/save_gloves', auth, async (req, res) => {
          ON DUPLICATE KEY UPDATE weapon_defindex = VALUES(weapon_defindex)`,
         [steamid, team, defindex]
       );
-      if (paintId > 0) {
-        try {
+      if (paintId <= 0) {
+        for (const gd of GLOVE_DEFS) {
           await p.query(
-            `INSERT INTO wp_player_skins
-              (steamid, weapon_team, weapon_defindex, weapon_paint_id, weapon_wear, weapon_seed, weapon_nametag, weapon_stattrak, weapon_stattrak_count)
-             VALUES (?, ?, ?, ?, 0.01, 0, '', 0, 0)
-             ON DUPLICATE KEY UPDATE weapon_paint_id = VALUES(weapon_paint_id)`,
-            [steamid, team, defindex, paintId]
-          );
-        } catch {
-          await p.query(
-            `INSERT INTO wp_player_skins
-              (steamid, weapon_team, weapon_defindex, weapon_paint_id, weapon_wear, weapon_seed)
-             VALUES (?, ?, ?, ?, 0.01, 0)
-             ON DUPLICATE KEY UPDATE weapon_paint_id = VALUES(weapon_paint_id)`,
-            [steamid, team, defindex, paintId]
+            `DELETE FROM wp_player_skins WHERE steamid = ? AND weapon_team = ? AND weapon_defindex = ?`,
+            [steamid, team, gd]
           );
         }
+        continue;
+      }
+      try {
+        await p.query(
+          `INSERT INTO wp_player_skins
+            (steamid, weapon_team, weapon_defindex, weapon_paint_id, weapon_wear, weapon_seed, weapon_nametag, weapon_stattrak, weapon_stattrak_count)
+           VALUES (?, ?, ?, ?, 0.01, 0, '', 0, 0)
+           ON DUPLICATE KEY UPDATE weapon_paint_id = VALUES(weapon_paint_id), weapon_wear = VALUES(weapon_wear), weapon_seed = VALUES(weapon_seed)`,
+          [steamid, team, defindex, paintId]
+        );
+      } catch {
+        await p.query(
+          `INSERT INTO wp_player_skins
+            (steamid, weapon_team, weapon_defindex, weapon_paint_id, weapon_wear, weapon_seed)
+           VALUES (?, ?, ?, ?, 0.01, 0)
+           ON DUPLICATE KEY UPDATE weapon_paint_id = VALUES(weapon_paint_id), weapon_wear = VALUES(weapon_wear), weapon_seed = VALUES(weapon_seed)`,
+          [steamid, team, defindex, paintId]
+        );
       }
     }
-    res.json({ ok: true });
+    res.json({ ok: true, defindex, paint_id: paintId });
   } catch (e) {
     res.status(500).json({ ok: false, error: e.message });
   }
